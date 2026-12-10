@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>FlytBase Assignment: Drone Security Analyst Agent Report</title>
+  <style>
+    @page { size: A4; margin: 14mm 15mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      color: #0f172a;
+      line-height: 1.48;
+      font-size: 10.2pt;
+      margin: 0;
+      padding: 0;
+    }
+    .cover {
+      border-bottom: 3px solid #0284c7;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+    .eyebrow {
+      font-size: 8.5pt;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #0284c7;
+    }
+    h1 {
+      font-size: 20pt;
+      margin: 4px 0 6px;
+      color: #0f172a;
+      letter-spacing: -0.02em;
+    }
+    .meta {
+      font-size: 9pt;
+      color: #475569;
+    }
+    h2 {
+      font-size: 12.5pt;
+      color: #0369a1;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 3px;
+      margin-top: 16px;
+      margin-bottom: 8px;
+      page-break-after: avoid;
+    }
+    h3 {
+      font-size: 10.5pt;
+      color: #1e293b;
+      margin: 10px 0 4px;
+      page-break-after: avoid;
+    }
+    p { margin: 5px 0 8px; }
+    ul, ol { margin: 4px 0 8px 18px; padding: 0; }
+    li { margin-bottom: 3px; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+    .kpi {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .kpi-label { font-size: 8pt; color: #64748b; text-transform: uppercase; font-weight: 600; }
+    .kpi-val { font-size: 14pt; font-weight: 800; color: #0f172a; margin-top: 2px; }
+    .kpi-sub { font-size: 7.8pt; color: #475569; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 12px;
+      font-size: 9.2pt;
+      page-break-inside: avoid;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th { background: #f1f5f9; font-weight: 700; color: #0f172a; }
+    .callout {
+      background: #f0f9ff;
+      border-left: 4px solid #0284c7;
+      padding: 8px 11px;
+      border-radius: 0 6px 6px 0;
+      margin: 8px 0;
+      page-break-inside: avoid;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 8.8pt;
+      background: #f1f5f9;
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+    .diagram-box {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #f8fafc;
+      padding: 10px;
+      margin: 8px 0 12px;
+      page-break-inside: avoid;
+    }
+    .badge-pass {
+      display: inline-block;
+      background: #dcfce7;
+      color: #166534;
+      font-weight: 700;
+      font-size: 8pt;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+    .badge-crit {
+      display: inline-block;
+      background: #fee2e2;
+      color: #991b1b;
+      font-weight: 700;
+      font-size: 8pt;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+    .page-break { page-break-before: always; }
+  </style>
+</head>
+<body>
+  <div class="cover">
+    <div class="eyebrow">FlytBase Hiring Assignment · Agentic AI Engineer</div>
+    <h1>Drone Security Analyst Agent: Architecture, Experiments &amp; Report</h1>
+    <div class="meta">
+      Candidate: <strong>Adarsh</strong> &nbsp;|&nbsp;
+      Date: <strong>10 Dec 2026</strong> &nbsp;|&nbsp;
+      Live App: <strong>https://flytbase-drone-security-agent-d3v2.onrender.com/</strong><br/>
+      Stack: <strong>Python 3.14, FastAPI, SQLite FTS5, Pillow CV, Optional Local Ollama</strong>
+    </div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="kpi-label">LLM Calls Saved</div>
+      <div class="kpi-val">41.7%</div>
+      <div class="kpi-sub">5/12 routine frames skipped</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Repeat-Visit Recall</div>
+      <div class="kpi-val">100%</div>
+      <div class="kpi-sub">vs 0% stateless baseline</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Automated Tests</div>
+      <div class="kpi-val">7 / 7</div>
+      <div class="kpi-sub">pytest passed, 0 warnings</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Avg Frame Latency</div>
+      <div class="kpi-val">70 ms</div>
+      <div class="kpi-sub">4.6&times; faster vs 320 ms baseline</div>
+    </div>
+  </div>
+
+  <h2>1. Feature Specification</h2>
+  <p>
+    <strong>Value to Property Owners:</strong> Docked autonomous drones generate continuous patrol video and MAVLink-style telemetry, yet security teams cannot manually watch hours of routine perimeter sweeps. Meanwhile, isolated frame detectors miss multi-flight patterns like a vehicle returning twice in one day or someone lingering at a gate after midnight. The <strong>Drone Security Analyst Agent</strong> converts synchronized video and telemetry into immediate alerts, cross-flight entity memory, actionable recommendations, and a searchable timeline.
+  </p>
+  <ul>
+    <li><strong>Requirement 1 (Synchronized Ingestion):</strong> Ingest time-aligned telemetry (<span class="mono">timestamp, zone, lat/lon, altitude_m, battery_pct, wind_mps, motion_score</span>) paired with surveillance frames (synthetic rendered drone PNGs or uploaded PNG/JPEG images).</li>
+    <li><strong>Requirement 2 (Stateful Reasoning &amp; Alerting):</strong> Combine deterministic geofence/after-hours/thermal rules with episodic entity memory and a sliding-window loitering detector to raise alerts and summarize the patrol in one sentence.</li>
+    <li><strong>Requirement 3 (Frame Index &amp; Follow-Up Q&amp;A):</strong> Store every frame in SQLite + FTS5 for instant queries by time, object (<span class="mono">"show all truck events"</span>), or zone, and answer follow-up questions with frame citations.</li>
+  </ul>
+
+  <h2>2. System Architecture (2-Tier Hybrid Pipeline)</h2>
+  <p>
+    To balance analytical depth with 24/7 fleet scalability, the prototype implements a <strong>Two-Tier Edge-Triage + Stateful Analyst</strong> pipeline rather than forwarding every frame to an external VLM.
+  </p>
+  <div class="diagram-box">
+    <svg viewBox="0 0 760 225" width="100%" xmlns="http://www.w3.org/2000/svg" style="font-family: -apple-system, sans-serif;">
+      <defs>
+        <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L7,3 z" fill="#475569" />
+        </marker>
+      </defs>
+      <!-- Input -->
+      <rect x="10" y="65" width="145" height="90" rx="8" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5" />
+      <text x="82" y="92" text-anchor="middle" font-size="11" font-weight="700" fill="#0c4a6e">Drone Feed Input</text>
+      <text x="82" y="110" text-anchor="middle" font-size="9.5" fill="#334155">Telemetry (GPS, Alt,</text>
+      <text x="82" y="124" text-anchor="middle" font-size="9.5" fill="#334155">Zone, Bat, Motion)</text>
+      <text x="82" y="139" text-anchor="middle" font-size="9.5" fill="#334155">+ PNG/JPG Frames</text>
+
+      <line x1="155" y1="110" x2="188" y2="110" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)" />
+
+      <!-- Tier 1 -->
+      <rect x="192" y="55" width="165" height="110" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.5" />
+      <text x="274" y="78" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">TIER 1: Edge Triage</text>
+      <text x="274" y="97" text-anchor="middle" font-size="9.5" fill="#334155">Motion &ge; 0.25 or Objects?</text>
+      <text x="274" y="113" text-anchor="middle" font-size="9.5" fill="#334155">Thermal / Bat &lt;20% / Wind?</text>
+      <text x="274" y="134" text-anchor="middle" font-size="9" font-weight="700" fill="#047857">Skips 41.7% routine frames</text>
+      <text x="274" y="149" text-anchor="middle" font-size="8.5" fill="#475569">(0 LLM tokens on clear sweeps)</text>
+
+      <line x1="357" y1="90" x2="395" y2="70" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)" />
+      <line x1="357" y1="140" x2="395" y2="178" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)" />
+
+      <!-- Tier 2 -->
+      <rect x="400" y="16" width="190" height="115" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5" />
+      <text x="495" y="38" text-anchor="middle" font-size="11" font-weight="700" fill="#1e3a8a">TIER 2: Stateful Analyst</text>
+      <text x="495" y="56" text-anchor="middle" font-size="9.2" fill="#334155">&bull; Episodic Entity Memory (2x visits)</text>
+      <text x="495" y="72" text-anchor="middle" font-size="9.2" fill="#334155">&bull; Sliding-Window Loitering Rules</text>
+      <text x="495" y="88" text-anchor="middle" font-size="9.2" fill="#334155">&bull; Pillow CV (Luma, Edges, RGB)</text>
+      <text x="495" y="103" text-anchor="middle" font-size="9.2" fill="#334155">  + Optional Local Ollama LLM</text>
+      <text x="495" y="119" text-anchor="middle" font-size="8.8" font-weight="600" fill="#1d4ed8">Outputs: Captions, Summary, Recs</text>
+
+      <!-- Index -->
+      <rect x="400" y="146" width="190" height="66" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="1.5" />
+      <text x="495" y="167" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">SQLite + FTS5 Index</text>
+      <text x="495" y="184" text-anchor="middle" font-size="9.2" fill="#334155">100% Frame Coverage</text>
+      <text x="495" y="199" text-anchor="middle" font-size="9.2" fill="#334155">Query by Time, Object, Zone</text>
+
+      <line x1="495" y1="131" x2="495" y2="144" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+      <line x1="590" y1="70" x2="625" y2="70" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+      <line x1="590" y1="179" x2="625" y2="179" stroke="#475569" stroke-width="1.5" marker-end="url(#arrow)" />
+
+      <!-- Outputs -->
+      <rect x="629" y="25" width="122" height="86" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5" />
+      <text x="690" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#991b1b">Alerts &amp; Actions</text>
+      <text x="690" y="66" text-anchor="middle" font-size="9" fill="#334155">CRITICAL Loitering</text>
+      <text x="690" y="81" text-anchor="middle" font-size="9" fill="#334155">Thermal / Repeat</text>
+      <text x="690" y="96" text-anchor="middle" font-size="9" fill="#334155">Drone RTH Safety</text>
+
+      <rect x="629" y="138" width="122" height="74" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5" />
+      <text x="690" y="160" text-anchor="middle" font-size="10.5" font-weight="700" fill="#5b21b6">Grounded Q&amp;A</text>
+      <text x="690" y="177" text-anchor="middle" font-size="9" fill="#334155">Follow-up Questions</text>
+      <text x="690" y="192" text-anchor="middle" font-size="9" fill="#334155">with Frame Citations</text>
+    </svg>
+  </div>
+
+  <h2>3. Assumptions, Tool Choices &amp; Trade-Offs</h2>
+  <table>
+    <thead>
+      <tr><th>Decision Area</th><th>Choice Made</th><th>Why (Trade-Off vs. Alternative)</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Visual &amp; Telemetry Data</strong></td>
+        <td>Pillow-rendered 640&times;360 drone PNG frames + MAVLink telemetry + real image upload</td>
+        <td>Pure text mocks lack visual grounding, while heavyweight video datasets slow iteration. Rendering synthetic aerial PNGs with HUD overlays lets Vision models and reviewers inspect real pixels alongside telemetry, and supports uploading any external PNG/JPEG.</td>
+      </tr>
+      <tr>
+        <td><strong>VLM / Inference Strategy</strong></td>
+        <td>2-Tier Edge Triage + Pillow CV (luma, edge density, RGB masks) + Optional Local Ollama</td>
+        <td>Cloud VLMs add per-frame network latency and API dependencies. Using local CV + temporal rules (plus optional local Ollama <span class="mono">llama3.2</span>/<span class="mono">llava</span>) delivers deterministic reliability with whole-video reasoning.</td>
+      </tr>
+      <tr>
+        <td><strong>Frame-by-Frame Index</strong></td>
+        <td>SQLite + FTS5 (<span class="mono">frames_fts</span>) + synonym expansion (<span class="mono">truck &rarr; ford, f150, van</span>)</td>
+        <td>Zero-ops embedded DB requiring no external vector cluster, yet delivers instant full-text + structured time/zone/severity filtering.</td>
+      </tr>
+      <tr>
+        <td><strong>Web Stack</strong></td>
+        <td>FastAPI + Tailwind/ES6 SPA</td>
+        <td>Single-process deployment with Swagger/OpenAPI endpoints, no frontend build fragility, and instant responsiveness.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>4. Experimentation &amp; Measured Results</h2>
+  <h3>4.1 Quantitative Experiment: Stateless Baseline vs. 2-Tier Hybrid Agent</h3>
+  <p>
+    We evaluated two architectures on the 12-frame <strong>24h Property Patrol</strong> dataset containing midnight Main Gate loitering (<span class="mono">00:01–00:03</span>), repeat <span class="mono">Blue Ford F150</span> visits (<span class="mono">08:15 Main Gate</span> &rarr; <span class="mono">12:00 Garage</span>), an authorized daytime delivery, an evening sedan, and 5 routine clear perimeter sweeps:
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th>Metric</th>
+        <th>Mode A: Stateless Single-Frame Baseline</th>
+        <th>Mode B: 2-Tier Hybrid Stateful Agent</th>
+        <th>Observed Delta</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Heavy Frame Inferences (12 frames)</td>
+        <td>12 / 12</td>
+        <td><strong>7 / 12</strong> (5 clear sweeps skipped)</td>
+        <td><strong>-41.7% compute</strong></td>
+      </tr>
+      <tr>
+        <td>Repeat-Visit Detection</td>
+        <td>0 / 1 (0%, no memory)</td>
+        <td><strong>1 / 1 (100%, linked 08:15 &amp; 12:00)</strong></td>
+        <td><strong>+100% recall</strong></td>
+      </tr>
+      <tr>
+        <td>Avg Latency per Frame</td>
+        <td>320.0 ms</td>
+        <td><strong>70.0 ms</strong></td>
+        <td><strong>4.6&times; faster</strong></td>
+      </tr>
+      <tr>
+        <td>Daytime False Loitering</td>
+        <td>0</td>
+        <td><strong>0 (Delivery-aware rules)</strong></td>
+        <td><strong>Zero false alarms</strong></td>
+      </tr>
+    </tbody>
+  </table>
+  <p>
+    <em>Scaling note:</em> In real 24/7 perimeter deployments where 80–90% of patrol frames are empty terrain, Tier-1 Edge Triage cuts VLM calls by <strong>75–85%</strong> while retaining 100% frame index coverage.
+  </p>
+
+  <h3>4.2 Multi-Scenario Validation &amp; Sample Outputs</h3>
+  <table>
+    <thead>
+      <tr><th>Scenario</th><th>Frames</th><th>VLM / Skipped</th><th>Alerts (Critical)</th><th>Repeat Entities Tracked</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>24h Property Patrol</strong></td><td>12</td><td>7 / 5 (41.7% saved)</td><td>5 (2 CRITICAL)</td><td>Blue Ford F150 (2x: Main Gate &rarr; Garage)</td>
+      </tr>
+      <tr>
+        <td><strong>Emergency Breach &amp; Thermal</strong></td><td>6</td><td>4 / 2 (33.3% saved)</td><td>5 (2 CRITICAL)</td><td>Intruder Alpha (2x: Warehouse)</td>
+      </tr>
+      <tr>
+        <td><strong>Daytime Logistics Check</strong></td><td>8</td><td>5 / 3 (37.5% saved)</td><td>2 (0 CRITICAL, 0 false loiter)</td><td>Delivery Driver (2x), Blue Ford F150 (2x)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <strong>Sample Observed Outputs (<span class="mono">patrol_24h</span>):</strong><br/>
+    &bull; <strong>Log:</strong> <span class="mono">"Blue Ford F150 spotted at Garage, 12:00."</span><br/>
+    &bull; <strong>Alert:</strong> <span class="badge-crit">CRITICAL</span> <span class="mono">"Person loitering at Main Gate, 00:02 (consecutive dwell detected)."</span><br/>
+    &bull; <strong>Recommendation:</strong> <em>"Hold drone at 12m over Main Gate, activate spotlight/audio deterrent, and escalate clip to on-duty security."</em><br/>
+    &bull; <strong>Follow-up Q&amp;A (<span class="mono">"What objects were in the video?"</span>):</strong> <em>"Detected object classes: person, sedan, truck, van, vehicle. Tracked entities: Blue Ford F150, Red Sedan, Unidentified Person, White Delivery Van."</em> (Cited Frames: <span class="mono">1, 2, 3, 6, 8, 9, 11</span>)
+  </div>
+
+  <h2>5. Testing &amp; Verification</h2>
+  <p>All 7 automated tests in <span class="mono">tests/test_agent_and_api.py</span> passed with <strong>0 warnings</strong> in 0.58s, plus a live 5-check <span class="mono">/api/selftest</span> endpoint inside the dashboard:</p>
+  <table>
+    <thead><tr><th>Test Case</th><th>Behavior Verified</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td><span class="mono">test_truck_logged_and_indexed_correctly</span></td><td>Blue Ford F150 logged at Garage 12:00 &amp; returned by <span class="mono">object=truck</span> index query</td><td><span class="badge-pass">PASS</span></td></tr>
+      <tr><td><span class="mono">test_alert_raised_at_midnight</span></td><td>Midnight Main Gate frames trigger <span class="mono">CRITICAL AFTER_HOURS_LOITERING</span></td><td><span class="badge-pass">PASS</span></td></tr>
+      <tr><td><span class="mono">test_daytime_logistics_avoids_false_loitering</span></td><td>Daytime Loading Dock deliveries produce zero false loitering alerts</td><td><span class="badge-pass">PASS</span></td></tr>
+      <tr><td><span class="mono">test_edge_triage_savings_and_followup_qa</span></td><td>&gt;30% frames skipped by Tier-1 + Q&amp;A cites exact frames</td><td><span class="badge-pass">PASS</span></td></tr>
+      <tr><td><span class="mono">test_dynamic_injection_and_emergency_alerts</span></td><td>Dynamic 3rd F150 visit + thermal smoke + 14% battery triggers 3 rule alerts</td><td><span class="badge-pass">PASS</span></td></tr>
+      <tr><td><span class="mono">test_image_upload_free_cv_endpoint</span></td><td>Multipart PNG upload runs Pillow CV inspection &amp; indexes frame</td><td><span class="badge-pass">PASS</span></td></tr>
+      <tr><td><span class="mono">test_benchmark_and_selftest_endpoints</span></td><td>Benchmark metrics &amp; 5/5 live self-tests pass</td><td><span class="badge-pass">PASS</span></td></tr>
+    </tbody>
+  </table>
+
+  <h2>6. Scalability Architecture (1 Dock Drone &rarr; Multi-Property Fleet)</h2>
+  <ul>
+    <li><strong>Edge Offloading:</strong> Deploy Tier-1 motion/YOLOv8 filtering directly on dock compute (Jetson Orin) over RTSP streams so only keyframes with objects/anomalies cross cellular backhaul.</li>
+    <li><strong>Event-Driven Pipeline:</strong> Replace in-process ingestion with MQTT/Kafka topics keyed by <span class="mono">property_id</span>, enabling stateless Tier-2 VLM workers to autoscale during multi-site alarms.</li>
+    <li><strong>Partitioned Storage:</strong> Upgrade SQLite FTS5 to Postgres + TimescaleDB (telemetry hypertables) + pgvector (Re-ID vehicle/person embeddings) partitioned by property and day.</li>
+  </ul>
+
+  <h2>7. AI Tool Usage, Learnings &amp; Next Steps</h2>
+  <ul>
+    <li><strong>Spec-First Workflow:</strong> I wrote the feature spec and two-tier architecture in <span class="mono">docs/feature_spec_and_architecture.md</span> first, then used AI coding assistance to scaffold the modular backend (<span class="mono">models, frame_renderer, index_store, agent, main</span>) and dashboard UI before reviewing and refining the rules and tests manually.</li>
+    <li><strong>Verification &amp; Refinement:</strong> Replaced external API coupling with a self-contained stack (FastAPI, SQLite FTS5, Pillow CV luminance/edge/RGB-mask analysis, and optional local Ollama), fixed a Pillow 13 <span class="mono">getdata()</span> deprecation warning flagged by <span class="mono">pytest</span>, and verified all interactive flows in headless Chrome.</li>
+    <li><strong>Tools Learned:</strong> SQLite FTS5 virtual tables for zero-dependency frame indexing, Chrome headless PDF generation, and Pillow HUD frame synthesis.</li>
+    <li><strong>Next Steps:</strong> Connect live MAVLink/WebRTC streams, add CLIP/SigLIP visual embeddings for cross-camera vehicle Re-ID, and emit webhook dispatches to FlytBase FlytNow dock missions.</li>
+  </ul>
+</body>
+</html>

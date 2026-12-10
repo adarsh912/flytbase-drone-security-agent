@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: flytbase-drone-security-agent
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: 8080
+      - key: FLYTBASE_DATA_DIR
+        value: /tmp/flytbase_data

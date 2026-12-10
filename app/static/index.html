@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FlytBase — Drone Security Analyst Agent</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background: #070c14; color: #e2e8f0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif; }
+    .card { background: #0f1724; border: 1px solid #1e293b; border-radius: 0.75rem; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .sev-CRITICAL { background: rgba(239,68,68,.18); color: #fca5a5; border: 1px solid rgba(239,68,68,.5); }
+    .sev-HIGH { background: rgba(245,158,11,.18); color: #fcd34d; border: 1px solid rgba(245,158,11,.45); }
+    .sev-MEDIUM { background: rgba(56,189,248,.16); color: #7dd3fc; border: 1px solid rgba(56,189,248,.4); }
+    .sev-LOW, .sev-NONE { background: rgba(100,116,139,.15); color: #94a3b8; border: 1px solid rgba(100,116,139,.3); }
+    .tab-active { background: #0ea5e9; color: #04101a; font-weight: 600; }
+    .tab-idle { color: #94a3b8; }
+    .tab-idle:hover { background: #162235; color: #e2e8f0; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <header class="border-b border-slate-800/80 bg-[#090f19]/95 sticky top-0 z-30 backdrop-blur">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-sky-400 to-emerald-400 flex items-center justify-center text-slate-950 font-black text-sm">FB</div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">Drone Security Analyst Agent</h1>
+            <span id="healthBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mono">Online</span>
+          </div>
+          <p class="text-xs text-slate-400">Dock-01 Autonomous Patrol · 2-Tier Edge Triage + Stateful Reasoning</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="scenarioSelect" class="bg-slate-900 border border-slate-700 text-xs sm:text-sm rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:border-sky-400"></select>
+        <label id="ollamaLabel" class="flex items-center gap-1.5 text-xs text-slate-300 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 cursor-pointer" title="Optional local Ollama LLM if running on localhost:11434">
+          <input id="useOllamaToggle" type="checkbox" class="accent-sky-400" />
+          <span>Local Ollama LLM</span>
+        </label>
+        <button id="runBtn" onclick="runSelectedScenario()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs sm:text-sm px-4 py-2 rounded-lg transition cursor-pointer">
+          Run Patrol Analysis
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-5 space-y-5">
+    <section class="card p-4 border-sky-500/30 bg-gradient-to-r from-[#0f1929] to-[#0d1522]">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+        <span class="text-[11px] uppercase tracking-wider font-semibold text-sky-400">Patrol Summary (Whole-Video Context)</span>
+        <span id="modelUsedTag" class="text-[11px] mono text-slate-400">engine: --</span>
+      </div>
+      <p id="oneSentenceSummary" class="text-sm sm:text-base text-slate-100 font-medium leading-relaxed">
+        Loading initial 24h property patrol analysis...
+      </p>
+    </section>
+
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="card p-3.5">
+        <div class="text-xs text-slate-400">Indexed Frames</div>
+        <div id="kpiFrames" class="text-2xl font-bold text-white mt-1">--</div>
+        <div id="kpiFramesSub" class="text-[11px] text-slate-400 mt-0.5">Frame-by-frame SQLite FTS5</div>
+      </div>
+      <div class="card p-3.5">
+        <div class="text-xs text-slate-400">Security Alerts</div>
+        <div id="kpiAlerts" class="text-2xl font-bold text-amber-300 mt-1">--</div>
+        <div id="kpiAlertsSub" class="text-[11px] text-slate-400 mt-0.5">-- critical</div>
+      </div>
+      <div class="card p-3.5">
+        <div class="text-xs text-slate-400">Repeat-Entity Memory</div>
+        <div id="kpiRepeats" class="text-2xl font-bold text-sky-300 mt-1">--</div>
+        <div id="kpiRepeatsSub" class="text-[11px] text-slate-400 mt-0.5 truncate">Cross-patrol entity tracking</div>
+      </div>
+      <div class="card p-3.5">
+        <div class="text-xs text-slate-400">Tier-1 Edge Triage Savings</div>
+        <div id="kpiSavings" class="text-2xl font-bold text-emerald-300 mt-1">--%</div>
+        <div id="kpiSavingsSub" class="text-[11px] text-slate-400 mt-0.5">Routine clear frames skipped</div>
+      </div>
+    </section>
+
+    <div class="flex flex-wrap gap-2 border-b border-slate-800 pb-2">
+      <button onclick="switchTab('ops')" id="tabBtn-ops" class="tab-active text-xs sm:text-sm px-3.5 py-2 rounded-lg transition cursor-pointer">Operations &amp; Live Feed</button>
+      <button onclick="switchTab('search')" id="tabBtn-search" class="tab-idle text-xs sm:text-sm px-3.5 py-2 rounded-lg transition cursor-pointer">Frame Index Search &amp; Q&amp;A</button>
+      <button onclick="switchTab('inject')" id="tabBtn-inject" class="tab-idle text-xs sm:text-sm px-3.5 py-2 rounded-lg transition cursor-pointer">Dynamic Frame / Image Upload</button>
+      <button onclick="switchTab('exp')" id="tabBtn-exp" class="tab-idle text-xs sm:text-sm px-3.5 py-2 rounded-lg transition cursor-pointer">Experiments &amp; Verification</button>
+    </div>
+
+    <section id="tab-ops" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-7 space-y-4">
+        <div class="card p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-white">Drone Feed &amp; Synchronized Telemetry</h2>
+              <p id="frameHeaderMeta" class="text-xs text-slate-400 mono">Frame --</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="stepFrame(-1)" class="px-2.5 py-1 text-xs bg-slate-800 hover:bg-slate-700 rounded cursor-pointer">&larr; Prev</button>
+              <button id="playPauseBtn" onclick="togglePlay()" class="px-3 py-1 text-xs bg-sky-500/20 text-sky-300 border border-sky-500/40 hover:bg-sky-500/30 rounded cursor-pointer">Play Patrol</button>
+              <button onclick="stepFrame(1)" class="px-2.5 py-1 text-xs bg-slate-800 hover:bg-slate-700 rounded cursor-pointer">Next &rarr;</button>
+            </div>
+          </div>
+
+          <div class="relative rounded-lg overflow-hidden border border-slate-800 bg-slate-950 aspect-video flex items-center justify-center">
+            <img id="frameImage" src="" alt="Drone Frame" class="w-full h-full object-contain" />
+          </div>
+
+          <div id="frameTimeline" class="flex flex-wrap gap-1.5"></div>
+          <div id="telemetryGrid" class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center"></div>
+
+          <div class="p-3 rounded-lg bg-slate-900/90 border border-slate-800 space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span id="frameTriageBadge" class="text-[11px] mono px-2 py-0.5 rounded bg-slate-800 text-slate-300">--</span>
+              <span id="frameSeverityBadge" class="text-[11px] mono px-2 py-0.5 rounded sev-NONE">NONE</span>
+            </div>
+            <p id="frameCaption" class="text-sm text-slate-100 font-medium">--</p>
+            <p id="frameLogLine" class="text-xs text-slate-400 mono">--</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5 space-y-4">
+        <div class="card p-4 space-y-3">
+          <h2 class="text-sm font-semibold text-white">Real-Time Security Alerts</h2>
+          <div id="alertsList" class="space-y-2.5 max-h-72 overflow-y-auto pr-1"></div>
+        </div>
+
+        <div class="card p-4 space-y-2.5">
+          <h2 class="text-sm font-semibold text-white">Agent Recommendations</h2>
+          <ul id="recommendationsList" class="space-y-1.5 text-xs sm:text-sm text-slate-300"></ul>
+        </div>
+
+        <div class="card p-4 space-y-2">
+          <h2 class="text-sm font-semibold text-white">Structured Patrol Logs</h2>
+          <div id="logsList" class="space-y-1 max-h-52 overflow-y-auto text-xs mono text-slate-300 pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-search" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-7 card p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-semibold text-white">Frame-by-Frame Index Search (SQLite FTS5)</h2>
+          <span id="searchCount" class="text-xs text-slate-400 mono">0 matches</span>
+        </div>
+
+        <div class="flex flex-wrap gap-1.5">
+          <button onclick="quickSearch({q:'truck'})" class="text-[11px] px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 cursor-pointer">Show all truck events</button>
+          <button onclick="quickSearch({object:'person'})" class="text-[11px] px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 cursor-pointer">Person detections</button>
+          <button onclick="quickSearch({time_from:'00:00', time_to:'01:30'})" class="text-[11px] px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-rose-300 cursor-pointer">Midnight window (00:00-01:30)</button>
+          <button onclick="quickSearch({zone:'Main Gate'})" class="text-[11px] px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-emerald-300 cursor-pointer">Zone: Main Gate</button>
+          <button onclick="quickSearch({})" class="text-[11px] px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer">Reset</button>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <input id="searchQ" placeholder="Keyword (e.g. Ford, loiter)" class="col-span-2 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs" />
+          <input id="searchObj" placeholder="Object (truck, person)" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs" />
+          <input id="searchFrom" placeholder="From (00:00)" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs" />
+          <input id="searchTo" placeholder="To (23:59)" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs" />
+        </div>
+        <div class="flex gap-2">
+          <input id="searchZone" placeholder="Zone (Main Gate, Garage...)" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs" />
+          <select id="searchSeverity" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs">
+            <option value="ALL">All Severities</option>
+            <option value="CRITICAL">CRITICAL</option>
+            <option value="HIGH">HIGH</option>
+            <option value="MEDIUM">MEDIUM</option>
+            <option value="NONE">NONE</option>
+          </select>
+          <button onclick="executeSearch()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs px-4 py-1.5 rounded-lg cursor-pointer">Search Index</button>
+        </div>
+
+        <div id="searchResults" class="space-y-2 max-h-[420px] overflow-y-auto pr-1"></div>
+      </div>
+
+      <div class="lg:col-span-5 card p-4 flex flex-col space-y-3">
+        <h2 class="text-sm font-semibold text-white">Follow-Up Questions (Grounded RAG Q&amp;A)</h2>
+        <div class="flex flex-wrap gap-1.5">
+          <button onclick="askPreset('What objects were in the video?')" class="text-[11px] px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 cursor-pointer">What objects were in the video?</button>
+          <button onclick="askPreset('Did any vehicle enter twice today?')" class="text-[11px] px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300 cursor-pointer">Did any vehicle enter twice?</button>
+          <button onclick="askPreset('What midnight alerts were raised and why?')" class="text-[11px] px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 cursor-pointer">Midnight alerts &amp; why?</button>
+        </div>
+        <div id="qaHistory" class="flex-1 min-h-[280px] max-h-[380px] overflow-y-auto space-y-2.5 bg-slate-950/70 border border-slate-800 rounded-lg p-3">
+          <div class="text-xs text-slate-400">Ask anything about objects, timestamps, repeat vehicles, or alerts in the active patrol run.</div>
+        </div>
+        <div class="flex gap-2">
+          <input id="qaInput" onkeydown="if(event.key==='Enter') sendQuestion()" placeholder="Ask a follow-up question..." class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-sky-400" />
+          <button onclick="sendQuestion()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs px-4 py-2 rounded-lg cursor-pointer">Ask</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-inject" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="card p-4 space-y-3">
+        <h2 class="text-sm font-semibold text-white">Inject Dynamic Telemetry + Frame Event</h2>
+        <p class="text-xs text-slate-400">Appends a live frame into the active patrol run to test temporal memory, repeat-visit tracking, and emergency alerts.</p>
+        <div class="flex flex-wrap gap-1.5">
+          <button onclick="fillDynamicPreset('loiter')" class="text-[11px] px-2.5 py-1 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30 cursor-pointer">Preset: Midnight Loiterer</button>
+          <button onclick="fillDynamicPreset('repeat')" class="text-[11px] px-2.5 py-1 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30 cursor-pointer">Preset: Repeat Blue F150</button>
+          <button onclick="fillDynamicPreset('smoke')" class="text-[11px] px-2.5 py-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 cursor-pointer">Preset: Thermal Smoke Hazard</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div><label class="text-slate-400">Timestamp (HH:MM)</label><input id="dynTime" value="00:04" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5" /></div>
+          <div><label class="text-slate-400">Zone</label><input id="dynZone" value="Main Gate" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5" /></div>
+          <div><label class="text-slate-400">Objects (comma separated)</label><input id="dynObjs" value="person" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5" /></div>
+          <div><label class="text-slate-400">Entity Label (optional)</label><input id="dynEntity" value="Unidentified Person" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5" /></div>
+          <div><label class="text-slate-400">Altitude (m)</label><input id="dynAlt" type="number" value="14" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5" /></div>
+          <div><label class="text-slate-400">Motion Score (0-1)</label><input id="dynMotion" type="number" step="0.05" value="0.82" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5" /></div>
+        </div>
+        <div>
+          <label class="text-xs text-slate-400">Frame Description</label>
+          <textarea id="dynDesc" rows="2" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-xs">Person loitering near Main Gate keypad with flashlight.</textarea>
+        </div>
+        <label class="flex items-center gap-2 text-xs text-slate-300">
+          <input id="dynThermal" type="checkbox" class="accent-rose-400" /> Thermal / Smoke Anomaly
+        </label>
+        <button onclick="submitDynamicFrame()" class="w-full bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs py-2 rounded-lg cursor-pointer">
+          Inject Frame into Active Patrol
+        </button>
+      </div>
+
+      <div class="card p-4 space-y-3">
+        <h2 class="text-sm font-semibold text-white">Upload Real Surveillance Image (CV / Vision)</h2>
+        <p class="text-xs text-slate-400">Upload any PNG/JPG image with drone telemetry; the CV analyzer inspects luminance, edge density, and thermal/vehicle color signatures.</p>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div><label class="text-slate-400">Timestamp</label><input id="upTime" value="00:08" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5" /></div>
+          <div><label class="text-slate-400">Zone</label><input id="upZone" value="Main Gate" class="w-full mt-1 bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5" /></div>
+        </div>
+        <input id="upFile" type="file" accept="image/png,image/jpeg" class="block w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-sky-300 hover:file:bg-slate-700" />
+        <button onclick="uploadRealFrame()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs py-2 rounded-lg cursor-pointer">
+          Analyze Uploaded Image &amp; Index
+        </button>
+        <div id="uploadStatus" class="text-xs text-slate-400"></div>
+      </div>
+    </section>
+
+    <section id="tab-exp" class="hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-white">Experiment: Stateless Baseline vs. 2-Tier Hybrid Agent</h2>
+            <button onclick="loadBenchmark()" class="text-xs px-3 py-1 bg-sky-500/20 text-sky-300 border border-sky-500/40 rounded cursor-pointer">Re-run Benchmark</button>
+          </div>
+          <div id="benchmarkContainer" class="text-xs text-slate-300">Loading benchmark...</div>
+        </div>
+
+        <div class="card p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-white">Live Behavioral Verification Suite</h2>
+            <button onclick="runSelfTests()" class="text-xs px-3 py-1 bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 rounded cursor-pointer">Run Self-Tests</button>
+          </div>
+          <div id="selftestContainer" class="text-xs text-slate-400">Click "Run Self-Tests" to execute live assertions on truck logging, midnight loitering alerts, repeat memory, edge triage savings, and Q&amp;A citations.</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let currentRun = null;
+    let currentFrameIdx = 0;
+    let playTimer = null;
+
+    function esc(str) {
+      return String(str ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    async function init() {
+      const [healthRes, scenRes] = await Promise.all([
+        fetch('/api/health').then(r => r.json()),
+        fetch('/api/scenarios').then(r => r.json()),
+      ]);
+      const badge = document.getElementById('healthBadge');
+      badge.textContent = healthRes.ollama_available
+        ? 'Hybrid CV + Ollama Ready'
+        : 'Hybrid CV + FTS5 Online';
+
+      const sel = document.getElementById('scenarioSelect');
+      sel.innerHTML = scenRes.map(s => `<option value="${esc(s.id)}">${esc(s.title)} (${s.frame_count}f)</option>`).join('');
+      await runSelectedScenario();
+      loadBenchmark();
+    }
+
+    function switchTab(name) {
+      for (const t of ['ops', 'search', 'inject', 'exp']) {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== name);
+        const btn = document.getElementById(`tabBtn-${t}`);
+        btn.className = (t === name ? 'tab-active' : 'tab-idle') + ' text-xs sm:text-sm px-3.5 py-2 rounded-lg transition cursor-pointer';
+      }
+    }
+
+    async function runSelectedScenario() {
+      const btn = document.getElementById('runBtn');
+      btn.disabled = true;
+      btn.textContent = 'Analyzing...';
+      stopPlay();
+      try {
+        const scenarioId = document.getElementById('scenarioSelect').value || 'patrol_24h';
+        const useOllama = document.getElementById('useOllamaToggle').checked;
+        const res = await fetch(`/api/scenarios/${scenarioId}/run`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ use_local_ollama: useOllama }),
+        });
+        currentRun = await res.json();
+        currentFrameIdx = 0;
+        renderRun();
+        executeSearch();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Run Patrol Analysis';
+      }
+    }
+
+    function renderRun() {
+      if (!currentRun) return;
+      document.getElementById('oneSentenceSummary').textContent = currentRun.one_sentence_summary;
+      document.getElementById('modelUsedTag').textContent = `engine: ${currentRun.engine_name} | run: ${currentRun.run_id}`;
+      document.getElementById('kpiFrames').textContent = currentRun.total_frames;
+      document.getElementById('kpiFramesSub').textContent = `${currentRun.deep_analyzed_frames} deep-analyzed · ${currentRun.edge_skipped_frames} skipped`;
+      document.getElementById('kpiAlerts').textContent = currentRun.total_alerts;
+      document.getElementById('kpiAlertsSub').textContent = `${currentRun.critical_alerts} CRITICAL alerts`;
+      document.getElementById('kpiRepeats').textContent = currentRun.repeat_entities.length;
+      document.getElementById('kpiRepeatsSub').textContent = currentRun.repeat_entities.join(' · ') || 'No repeat visits';
+      document.getElementById('kpiSavings').textContent = `${currentRun.compute_savings_pct}%`;
+
+      const alertsEl = document.getElementById('alertsList');
+      if (!currentRun.alerts.length) {
+        alertsEl.innerHTML = '<div class="text-xs text-slate-400">No security alerts triggered.</div>';
+      } else {
+        const sevRank = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1, NONE: 0 };
+        const sortedAlerts = [...currentRun.alerts].sort(
+          (a, b) => (sevRank[b.severity] - sevRank[a.severity]) || (b.frame_id - a.frame_id)
+        );
+        alertsEl.innerHTML = sortedAlerts.map(a => `
+          <div onclick="jumpToFrameId(${a.frame_id})" class="p-2.5 rounded-lg bg-slate-900/90 border border-slate-800 hover:border-sky-500/50 cursor-pointer space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] mono px-1.5 py-0.5 rounded sev-${esc(a.severity)}">${esc(a.severity)}</span>
+              <span class="text-[11px] mono text-slate-400">Frame #${a.frame_id} · ${esc(a.timestamp)} · ${esc(a.zone)}</span>
+            </div>
+            <div class="text-xs text-slate-100 font-medium">${esc(a.message)}</div>
+            <div class="text-[11px] text-emerald-300/90">Rec: ${esc(a.recommendation)}</div>
+          </div>
+        `).join('');
+      }
+
+      document.getElementById('recommendationsList').innerHTML = currentRun.recommendations.map(r => `
+        <li class="flex items-start gap-2"><span class="text-emerald-400 font-bold">&rsaquo;</span><span>${esc(r)}</span></li>
+      `).join('');
+
+      document.getElementById('logsList').innerHTML = currentRun.frames.map(f => `
+        <div onclick="jumpToFrameId(${f.frame_id})" class="py-1 border-b border-slate-800/70 hover:text-sky-300 cursor-pointer">
+          <span class="text-slate-500">[#${String(f.frame_id).padStart(2,'0')}]</span> ${esc(f.log_entry)}
+        </div>
+      `).join('');
+
+      renderTimeline();
+      renderActiveFrame();
+    }
+
+    function renderTimeline() {
+      const el = document.getElementById('frameTimeline');
+      el.innerHTML = currentRun.frames.map((f, i) => {
+        const active = i === currentFrameIdx ? 'ring-2 ring-sky-400' : '';
+        const dot = f.alert_severity === 'CRITICAL' ? 'bg-rose-500/25 border-rose-500 text-rose-200'
+          : f.alert_severity === 'HIGH' ? 'bg-amber-500/25 border-amber-500 text-amber-200'
+          : f.alert_severity === 'MEDIUM' ? 'bg-sky-500/20 border-sky-500 text-sky-200'
+          : 'bg-slate-800/80 border-slate-700 text-slate-300';
+        return `<button onclick="selectFrame(${i})" class="text-[11px] mono px-2 py-1 rounded border ${dot} ${active} cursor-pointer">#${f.frame_id} ${esc(f.timestamp)}</button>`;
+      }).join('');
+    }
+
+    function renderActiveFrame() {
+      if (!currentRun || !currentRun.frames.length) return;
+      const f = currentRun.frames[currentFrameIdx];
+      document.getElementById('frameImage').src = f.image_url || '';
+      document.getElementById('frameHeaderMeta').textContent = `Frame #${f.frame_id} · ${f.timestamp} · ${f.zone} · Objects: ${f.detected_objects.join(', ') || 'none'}`;
+      document.getElementById('telemetryGrid').innerHTML = [
+        ['Time', f.timestamp],
+        ['Zone', f.zone],
+        ['Altitude', `${f.telemetry.altitude_m.toFixed(1)}m`],
+        ['Battery', `${f.telemetry.battery_pct.toFixed(0)}%`],
+        ['Wind', `${f.telemetry.wind_mps.toFixed(1)} m/s`],
+        ['Motion', f.telemetry.motion_score.toFixed(2)],
+      ].map(([k, v]) => `
+        <div class="bg-slate-900 border border-slate-800 rounded p-2">
+          <div class="text-[10px] text-slate-400">${k}</div>
+          <div class="text-xs font-semibold text-slate-100 mono">${esc(v)}</div>
+        </div>
+      `).join('');
+
+      const triageEl = document.getElementById('frameTriageBadge');
+      triageEl.textContent = f.triage_decision === 'EDGE_SKIPPED'
+        ? 'TIER-1 EDGE SKIPPED (0 heavy calls)'
+        : `TIER-2 ANALYZED${f.visit_count >= 2 ? ` · Repeat Visit #${f.visit_count}` : ''}`;
+      triageEl.className = f.triage_decision === 'EDGE_SKIPPED'
+        ? 'text-[11px] mono px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+        : 'text-[11px] mono px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30';
+
+      const sevEl = document.getElementById('frameSeverityBadge');
+      sevEl.textContent = f.alert_severity;
+      sevEl.className = `text-[11px] mono px-2 py-0.5 rounded sev-${f.alert_severity}`;
+
+      document.getElementById('frameCaption').textContent = f.agent_caption;
+      document.getElementById('frameLogLine').textContent = `Log: "${f.log_entry}"`;
+      renderTimeline();
+    }
+
+    function selectFrame(idx) { currentFrameIdx = idx; renderActiveFrame(); }
+
+    function jumpToFrameId(frameId) {
+      if (!currentRun) return;
+      const idx = currentRun.frames.findIndex(f => f.frame_id === frameId);
+      if (idx >= 0) { switchTab('ops'); selectFrame(idx); }
+    }
+
+    function stepFrame(delta) {
+      if (!currentRun || !currentRun.frames.length) return;
+      currentFrameIdx = (currentFrameIdx + delta + currentRun.frames.length) % currentRun.frames.length;
+      renderActiveFrame();
+    }
+
+    function stopPlay() {
+      if (playTimer) { clearInterval(playTimer); playTimer = null; }
+      document.getElementById('playPauseBtn').textContent = 'Play Patrol';
+    }
+
+    function togglePlay() {
+      if (playTimer) { stopPlay(); return; }
+      document.getElementById('playPauseBtn').textContent = 'Pause';
+      playTimer = setInterval(() => stepFrame(1), 1600);
+    }
+
+    async function quickSearch(opts) {
+      document.getElementById('searchQ').value = opts.q || '';
+      document.getElementById('searchObj').value = opts.object || '';
+      document.getElementById('searchFrom').value = opts.time_from || '';
+      document.getElementById('searchTo').value = opts.time_to || '';
+      document.getElementById('searchZone').value = opts.zone || '';
+      document.getElementById('searchSeverity').value = opts.severity || 'ALL';
+      await executeSearch();
+    }
+
+    async function executeSearch() {
+      if (!currentRun) return;
+      const params = new URLSearchParams({ run_id: currentRun.run_id });
+      const fields = [
+        ['q', 'searchQ'], ['object', 'searchObj'], ['time_from', 'searchFrom'],
+        ['time_to', 'searchTo'], ['zone', 'searchZone'], ['severity', 'searchSeverity'],
+      ];
+      for (const [key, id] of fields) {
+        const val = document.getElementById(id).value.trim();
+        if (val && val !== 'ALL') params.set(key, val);
+      }
+      const hits = await fetch(`/api/index/search?${params.toString()}`).then(r => r.json());
+      document.getElementById('searchCount').textContent = `${hits.length} matches`;
+      const el = document.getElementById('searchResults');
+      if (!hits.length) {
+        el.innerHTML = '<div class="text-xs text-slate-400 py-4">No indexed frames match this query.</div>';
+        return;
+      }
+      el.innerHTML = hits.map(f => `
+        <div onclick="jumpToFrameId(${f.frame_id})" class="flex gap-3 p-2.5 rounded-lg bg-slate-900 border border-slate-800 hover:border-sky-500/50 cursor-pointer">
+          <img src="${esc(f.image_url || '')}" class="w-28 h-16 object-cover rounded border border-slate-700 shrink-0" />
+          <div class="min-w-0 flex-1 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-white">Frame #${f.frame_id} · ${esc(f.timestamp)} · ${esc(f.zone)}</span>
+              <span class="text-[10px] mono px-1.5 py-0.5 rounded sev-${esc(f.alert_severity)}">${esc(f.alert_severity)}</span>
+            </div>
+            <div class="text-xs text-slate-300 truncate">${esc(f.agent_caption)}</div>
+            <div class="text-[11px] mono text-slate-400">Objects: ${esc(f.detected_objects.join(', ') || 'none')} · ${esc(f.triage_decision)}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function askPreset(q) { document.getElementById('qaInput').value = q; sendQuestion(); }
+
+    async function sendQuestion() {
+      if (!currentRun) return;
+      const input = document.getElementById('qaInput');
+      const question = input.value.trim();
+      if (!question) return;
+      input.value = '';
+      const box = document.getElementById('qaHistory');
+      box.innerHTML += `<div class="text-xs bg-sky-500/15 border border-sky-500/30 rounded-lg p-2.5 text-sky-100"><b>You:</b> ${esc(question)}</div>`;
+      const useOllama = document.getElementById('useOllamaToggle').checked;
+      const res = await fetch('/api/qa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ run_id: currentRun.run_id, question, use_local_ollama: useOllama }),
+      }).then(r => r.json());
+      const cites = (res.cited_frames || []).map(id => `<button onclick="jumpToFrameId(${id})" class="underline text-sky-300 mr-1.5 cursor-pointer">Frame #${id}</button>`).join('');
+      box.innerHTML += `<div class="text-xs bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-slate-200 space-y-1"><div><b>Agent:</b> ${esc(res.answer)}</div><div class="text-[11px] text-slate-400">Citations: ${cites || 'None'}</div></div>`;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function fillDynamicPreset(kind) {
+      if (kind === 'loiter') {
+        document.getElementById('dynTime').value = '00:04';
+        document.getElementById('dynZone').value = 'Main Gate';
+        document.getElementById('dynObjs').value = 'person';
+        document.getElementById('dynEntity').value = 'Unidentified Person';
+        document.getElementById('dynDesc').value = 'Person loitering near Main Gate keypad with flashlight.';
+        document.getElementById('dynThermal').checked = false;
+      } else if (kind === 'repeat') {
+        document.getElementById('dynTime').value = '16:15';
+        document.getElementById('dynZone').value = 'Warehouse';
+        document.getElementById('dynObjs').value = 'truck, vehicle';
+        document.getElementById('dynEntity').value = 'Blue Ford F150';
+        document.getElementById('dynDesc').value = 'Blue Ford F150 observed circling Warehouse perimeter.';
+        document.getElementById('dynThermal').checked = false;
+      } else {
+        document.getElementById('dynTime').value = '02:10';
+        document.getElementById('dynZone').value = 'Solar Array';
+        document.getElementById('dynObjs').value = 'smoke, thermal';
+        document.getElementById('dynEntity').value = 'Inverter Hotspot';
+        document.getElementById('dynDesc').value = 'Smoke plume and 92C thermal hotspot at Solar Array inverter.';
+        document.getElementById('dynThermal').checked = true;
+      }
+    }
+
+    async function submitDynamicFrame() {
+      const payload = {
+        run_id: currentRun ? currentRun.run_id : null,
+        timestamp: document.getElementById('dynTime').value.trim(),
+        zone: document.getElementById('dynZone').value.trim(),
+        detected_objects: document.getElementById('dynObjs').value.split(',').map(s => s.trim()).filter(Boolean),
+        entity_label: document.getElementById('dynEntity').value.trim() || null,
+        altitude_m: parseFloat(document.getElementById('dynAlt').value) || 16,
+        motion_score: parseFloat(document.getElementById('dynMotion').value) || 0.75,
+        scene_description: document.getElementById('dynDesc').value.trim(),
+        thermal_anomaly: document.getElementById('dynThermal').checked,
+        use_local_ollama: document.getElementById('useOllamaToggle').checked,
+      };
+      const res = await fetch('/api/frames/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }).then(r => r.json());
+      currentRun = res;
+      currentFrameIdx = res.frames.length - 1;
+      switchTab('ops');
+      renderRun();
+      executeSearch();
+    }
+
+    async function uploadRealFrame() {
+      const fileInput = document.getElementById('upFile');
+      if (!fileInput.files.length) {
+        document.getElementById('uploadStatus').textContent = 'Please select a PNG or JPEG image first.';
+        return;
+      }
+      document.getElementById('uploadStatus').textContent = 'Uploading & running CV pixel analysis...';
+      const fd = new FormData();
+      fd.append('file', fileInput.files[0]);
+      if (currentRun) fd.append('run_id', currentRun.run_id);
+      fd.append('timestamp', document.getElementById('upTime').value.trim());
+      fd.append('zone', document.getElementById('upZone').value.trim());
+      fd.append('use_local_ollama', document.getElementById('useOllamaToggle').checked ? 'true' : 'false');
+
+      const res = await fetch('/api/frames/upload', { method: 'POST', body: fd });
+      if (!res.ok) {
+        document.getElementById('uploadStatus').textContent = 'Upload failed: ' + await res.text();
+        return;
+      }
+      currentRun = await res.json();
+      currentFrameIdx = currentRun.frames.length - 1;
+      document.getElementById('uploadStatus').textContent = 'Image analyzed and indexed!';
+      switchTab('ops');
+      renderRun();
+      executeSearch();
+    }
+
+    async function loadBenchmark() {
+      const data = await fetch('/api/experiments/benchmark', { method: 'POST' }).then(r => r.json());
+      const b = data.baseline, h = data.hybrid;
+      document.getElementById('benchmarkContainer').innerHTML = `
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="border-b border-slate-800 text-slate-400">
+              <th class="py-2">Metric</th><th class="py-2">Stateless Baseline</th><th class="py-2 text-emerald-300">2-Tier Hybrid Agent</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-800/70">
+            <tr><td class="py-2">Heavy Frame Inferences (12f)</td><td>${b.heavy_inferences} / ${b.total_frames}</td><td class="text-emerald-300 font-semibold">${h.heavy_inferences} / ${h.total_frames} (-${h.compute_reduction_pct}%)</td></tr>
+            <tr><td class="py-2">Repeat-Visit Detection</td><td class="text-rose-300">${esc(b.repeat_visit_accuracy)}</td><td class="text-emerald-300 font-semibold">${esc(h.repeat_visit_accuracy)}</td></tr>
+            <tr><td class="py-2">Avg Latency / Frame</td><td>${b.avg_latency_ms} ms</td><td class="text-emerald-300 font-semibold">${h.avg_latency_ms} ms</td></tr>
+            <tr><td class="py-2">False Positive Alerts</td><td>${b.false_positive_alerts}</td><td class="text-emerald-300 font-semibold">${h.false_positive_alerts}</td></tr>
+          </tbody>
+        </table>
+        <ul class="mt-3 space-y-1 text-slate-300 list-disc list-inside">
+          ${data.key_findings.map(f => `<li>${esc(f)}</li>`).join('')}
+        </ul>
+      `;
+    }
+
+    async function runSelfTests() {
+      const el = document.getElementById('selftestContainer');
+      el.textContent = 'Running verification assertions...';
+      const data = await fetch('/api/selftest', { method: 'POST' }).then(r => r.json());
+      el.innerHTML = `
+        <div class="mb-2 font-semibold ${data.all_passed ? 'text-emerald-300' : 'text-rose-300'}">
+          ${data.passed_count} / ${data.total_count} Automated Checks Passed
+        </div>
+        <div class="space-y-2">
+          ${data.checks.map(c => `
+            <div class="p-2 rounded bg-slate-900 border ${c.passed ? 'border-emerald-500/30' : 'border-rose-500/40'}">
+              <div class="font-medium ${c.passed ? 'text-emerald-300' : 'text-rose-300'}">${c.passed ? 'PASS' : 'FAIL'} — ${esc(c.name)}</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">${esc(c.detail)}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    init();
+  </script>
+</body>
+</html>
